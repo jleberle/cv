@@ -3,32 +3,15 @@
 Operational knowledge for working on this repo. README.md documents the build
 targets and source layout; this file is the things that will bite you.
 
-## What this repo is
+## Publishing safeguards
 
-Section partials → **two** outputs, both written into the website repo's page
-bundle at `~/git/website/content/cv/` (`index.md` + `cv.pdf`). Remote is
-`github:jleberle/cv.git`, branch `main`.
+See [Publishing](README.md#publishing) for the two-repository workflow.
+Edit the CV source here. Both files in `website/content/cv/` are generated
+and will be overwritten. Use `make preview` to inspect a local build.
 
-## This repo owns files in another repo
-
-`make build` writes directly into `$(BUNDLE)` — by default
-`~/git/website/content/cv/`. Both files there are **generated**. Editing
-`website/content/cv/index.md` by hand looks like it works, survives a commit,
-and is silently destroyed by the next `make publish`. Change the section
-partials here instead.
-
-Use `make preview` to build into `./preview` when you want to inspect output
-without touching the website repo.
-
-## `make publish` pushes two repos, in that order
-
-`publish: update-date build pushweb push` — website first, source last, so the
-source commit is the last thing that lands. `.NOTPARALLEL` exists to hold that
-order; **never** add `-j` to a publish. A half-published state (source pushed
-claiming a CV the website doesn't have) is the failure this ordering prevents.
-
-Both push targets sign with GPG (`git commit -S`). No key available means
-`publish` fails at the *end*, after it has already stamped dates and rebuilt.
+Keep `.NOTPARALLEL` and the prerequisite order in `publish`. Repository checks
+must finish before date stamping, and the website push must succeed before
+the source push. GPG signing can still fail after the files are built.
 
 ## Section order is the filename glob — there is no manifest
 

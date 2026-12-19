@@ -5,9 +5,8 @@
 # Requires: pandoc, tectonic (LaTeX engine), ghostscript (gs), qpdf, git.
 # (Replaces the previous markdown-pp pipeline; pandoc concatenates the files.)
 
-# Override either on the command line if the website repo lives somewhere
-# else, e.g.: make publish BUNDLE=/path/to/site/content/cv
-WEBSITE := $(HOME)/git/website
+# Use WEBSITE=/path/to/site for publishing. BUNDLE is for isolated builds.
+WEBSITE := $(if $(WEBSITE_REPO),$(WEBSITE_REPO),$(HOME)/git/website)
 BUNDLE  := $(WEBSITE)/content/cv
 
 # Section order is the numeric filename prefix; the sorted glob is the only
@@ -55,7 +54,7 @@ check:
 publications:
 	python3 scripts/gen-publications.py
 
-# Default: build both outputs (no commit/push). Use `make publish` to ship.
+# Explicit build targets write to the website. Plain make runs check.
 build: pdf web
 pdf: $(BUNDLE)/cv.pdf
 web: $(BUNDLE)/index.md
@@ -132,19 +131,43 @@ update-date:
 
 # --- Publish: stamp the date, rebuild, then push website before source so the
 # source commit is the last thing that lands. (.NOTPARALLEL keeps this ordered.) ---
-publish: update-date build pushweb push
+CV_OUTPUTS := content/cv/index.md content/cv/cv.pdf
+
+# Check both repositories before stamping dates or overwriting the website.
+# Standalone push targets also run their own check.
+.PHONY: check-source check-website check-destination
+check-source: REPO = $(CURDIR)
+check-source: FILES = $(SOURCES)
+check-website: REPO = $(WEBSITE)
+check-website: FILES = $(CV_OUTPUTS)
+check-source check-website:
+	@set -e; \
+	cd "$(REPO)"; \
+	test "$$(git rev-parse --show-toplevel)" = "$$(pwd -P)" && \
+	test "$$(git branch --show-current)" = main && git remote get-url origin >/dev/null || \
+	  { echo "Expected a repository root on main with origin: $$PWD" >&2; exit 1; }; \
+	git diff --cached --quiet -- . $(foreach f,$(FILES),':(exclude)$(f)') || \
+	  { echo "Unrelated staged changes in $$PWD. Review and unstage them first." >&2; exit 1; }
+
+check-website: check-destination
+check-destination:
+	@test "$(BUNDLE)" = "$(WEBSITE)/content/cv" || \
+	  { echo "For publishing set WEBSITE=/path/to/site instead of BUNDLE." >&2; exit 1; }
+	@git -C "$(WEBSITE)" ls-files --error-unmatch -- $(CV_OUTPUTS) >/dev/null
+
+publish: check-source check-website check update-date build pushweb push
 
 # Commit and push this source repo. Skip the commit if nothing is staged
 # (matches pushweb) so a no-op publish doesn't abort on an empty commit.
-push:
+push: check-source
 	git add $(SOURCES)
-	git diff --cached --quiet || git commit -S -m "$$MSG"
+	git diff --cached --quiet || git commit -S -m "$$MSG" -- $(SOURCES)
 	git push origin main
 
 # Commit the generated outputs in the website repo (no-op if unchanged) and push.
-pushweb:
-	cd $(WEBSITE) && git add content/cv && \
-	  { git diff --cached --quiet || git commit -S -m 'Update CV'; } && \
+pushweb: check-website
+	cd "$(WEBSITE)" && git add $(CV_OUTPUTS) && \
+	  { git diff --cached --quiet || git commit -S -m 'Update CV' -- $(CV_OUTPUTS); } && \
 	  git push origin main
 
 # Remove intermediates and any leftover temp files from the working directory.

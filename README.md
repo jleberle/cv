@@ -7,11 +7,13 @@ builds **two** outputs from a single source:
   Fast Web View).
 - **A Hugo page** — the full CV rendered as a web page, with a link to the PDF.
 
-Both outputs are written into the [website repo](https://codeberg.org/jle/website)
+Both outputs are written into the [website repo](https://github.com/jleberle/website)
 as a Hugo [page bundle](https://gohugo.io/content-management/page-bundles/) at
-`content/cv/` (`index.md` + `cv.pdf`). The website repo is assumed to be
-checked out at `~/git/website`; override that with e.g.
-`make publish BUNDLE=/path/to/site/content/cv` if it lives elsewhere.
+`content/cv/` (`index.md` + `cv.pdf`). The website checkout defaults to
+`~/git/website`. Set `WEBSITE_REPO` to change it or use `make publish WEBSITE=/path/to/site` for a single run.
+`make publications` reads `ZOTERO_LIBRARY_BIB` and `ZOTERO_LIBRARY_JSON`
+(defaults in `~/Documents/Library`) and finds the CSL style under `DOTFILES_DIR`
+(default `~/git/dotfiles`). Explicit generator arguments take priority.
 
 ## Dependencies
 
@@ -26,7 +28,7 @@ checked out at `~/git/website`; override that with e.g.
 On macOS: `brew install pandoc tectonic ghostscript qpdf`. The first PDF build
 needs network access (Tectonic downloads its TeX package bundle into
 `~/.cache/Tectonic`, then reuses that cache). Once that first build has
-succeeded on a machine, every later build — including `make -B`, `make
+succeeded on a machine, every later build — including `make -B build`, `make
 preview`, and `make verify-reproducible` — is fully offline.
 
 `make push` and `make pushweb` sign commits with GPG (`git commit -S`). A configured, available GPG key is required; without one those targets will fail.
@@ -35,9 +37,6 @@ Known-good versions (last verified 2026-07-29): pandoc 3.10.1, Tectonic
 0.17.0, Ghostscript 10.07.1, qpdf 12.3.2. Not enforced by the build — recorded
 here so a future rebuild that looks subtly different has a baseline to diff
 against. Update this line whenever you rebuild on a new machine.
-
-> **Note:** this replaces the previous `markdown-pp` + `pandoc` pipeline.
-> `markdown-pp` is no longer used — pandoc concatenates the section files directly.
 
 ## Source layout
 
@@ -69,22 +68,17 @@ excluded from the section glob.
 ## Building
 
 ```sh
-make check               # verify all dependencies are installed before building
-make                     # build both the PDF and the web page (default; no commit/push)
-make pdf                 # build only the PDF
-make web                 # build only the web page
-make preview             # build both into ./preview instead of the website repo
-make verify-reproducible # build cv.pdf twice and confirm the bytes match
-make publish             # stamp the date, build, then commit & push BOTH repos
+make check               # check dependencies (also the default for plain make)
+make preview             # build both outputs in ./preview/
+make verify-reproducible # compare two independent PDF builds
+make publications        # overwrite 04-publications.md from Zotero, then review the diff
+make build               # write both outputs into the website checkout
+make pdf                 # write only the PDF
+make web                 # write only the web page
 ```
 
-> A plain `make` writes its outputs straight into the website repo's
-> `content/cv/` (uncommitted). Use `make preview` to build into a throwaway
-> `./preview/` directory when you just want to inspect the result.
-
-`make` tracks file modification times, so it only rebuilds an output when one of
-its sources changes (run again with nothing changed → "Nothing to be done").
-Force a full rebuild with `make -B`.
+Use `make preview` to review changes without touching the website. To force a
+fresh preview, run `make -B preview`.
 
 ### How the build works
 
@@ -103,15 +97,18 @@ Force a full rebuild with `make -B`.
 
 1. Create a `NN-name.md` file with a `## Heading`, numbered for its position.
 2. Renumber neighbors if needed (any gap/order is fine — the glob sorts them).
-3. `make` and review the outputs.
+3. Run `make preview` and review both outputs.
 
 ## Publishing
 
-- `make push` commits and pushes this source repo (`main`). It skips the
-  commit if nothing changed, so it won't abort on an empty commit.
-- `make pushweb` commits the generated `content/cv/` outputs in the website repo
-  and pushes (`main`), which triggers the website's CI to rebuild and deploy.
-- `make publish` runs `update-date`, builds, and does both pushes in one step.
+Run `make publish` with your signing key available. Both checkouts must be on
+`main` with an `origin` remote and no unrelated staged changes. The command
+checks both repositories before updating dates and rebuilding. It publishes
+the website first, then pushes the CV source.
+
+If a push fails, check `git status` and the latest commit in both repositories
+before retrying. `make pushweb` handles the two generated website files and
+`make push` handles the CV sources. Both skip empty commits.
 
 ## Notes
 
@@ -122,15 +119,14 @@ Force a full rebuild with `make -B`.
 - **Reproducibility:** builds are byte-stable. `SOURCE_DATE_EPOCH` (pinned to
   the last source commit) fixes the LaTeX timestamps, Ghostscript omits its
   info dates, and qpdf writes a content-derived `/ID` — so rebuilding without
-  content changes (even `make -B`) reproduces `cv.pdf` exactly, and a no-op
+  content changes reproduces `cv.pdf` exactly, and a no-op
   `make publish` creates no website commit. Run `make verify-reproducible` to
   check this directly (builds `cv.pdf` twice into throwaway dirs and diffs the
-  bytes) rather than take the claim on faith; CI runs this on every push.
-- **CI:** `.woodpecker.yml` installs the four build tools and runs `make check
-  && make preview && make verify-reproducible` on every push. It doesn't
-  publish anything — its only job is to fail loudly if an upstream tool
-  changes in a way this pipeline doesn't expect, instead of that surfacing
-  the next time the CV actually needs to go out.
+  bytes).
+- **Build verification:** GitHub runs CodeQL. Verify the CV locally with
+  `make check && make preview && make verify-reproducible`. The legacy
+  `.woodpecker.yml` describes those checks for a separate Woodpecker
+  installation. GitHub Actions does not run that file.
 - **License:** the MIT license covers this repo's *build tooling*
   (`Makefile`, `template.tex`, and the pandoc/Hugo plumbing) — reuse it
   freely as a pandoc+Tectonic CV template. The CV's own text (`02-work.md`

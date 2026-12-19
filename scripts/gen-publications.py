@@ -4,6 +4,7 @@
 # and everything else (title, journal, pages, ...) comes from Library.json --
 # cross-referenced by citation-key. See cv/README.md.
 import json
+import os
 import re
 import subprocess
 import sys
@@ -11,9 +12,12 @@ import tempfile
 from pathlib import Path
 
 HOME = Path.home()
-BIB = Path(sys.argv[1]) if len(sys.argv) > 1 else HOME / "Documents/Library/Library.bib"
-JSON = Path(sys.argv[2]) if len(sys.argv) > 2 else HOME / "Documents/Library/Library.json"
-CSL = Path(sys.argv[3]) if len(sys.argv) > 3 else HOME / "git/dotfiles/writing/pandoc/chicago-notes-bibliography-18th-edition.csl"
+LIBRARY = HOME / "Documents/Library"
+DOTFILES = Path(os.getenv("DOTFILES_DIR") or HOME / "git/dotfiles")
+BIB = Path(sys.argv[1] if len(sys.argv) > 1 else os.getenv("ZOTERO_LIBRARY_BIB") or LIBRARY / "Library.bib")
+JSON = Path(sys.argv[2] if len(sys.argv) > 2 else os.getenv("ZOTERO_LIBRARY_JSON") or LIBRARY / "Library.json")
+CSL = (Path(sys.argv[3]) if len(sys.argv) > 3 else
+       DOTFILES / "writing/pandoc/chicago-notes-bibliography-18th-edition.csl")
 OUT = Path(__file__).resolve().parent.parent / "04-publications.md"
 
 # (heading, tag) in the order they should appear in the CV.
