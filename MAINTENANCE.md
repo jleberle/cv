@@ -1,7 +1,4 @@
-# cv — session notes
-
-Operational knowledge for working on this repo. README.md documents the build
-targets and source layout; this file is the things that will bite you.
+# Maintenance
 
 ## Publishing safeguards
 

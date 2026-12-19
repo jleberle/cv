@@ -133,3 +133,5 @@ before retrying. `make pushweb` handles the two generated website files and
   through `11-references.md`: employment history, publications, awards, etc.)
   is Jared Eberle's biographical content, not software, and isn't meant to be
   covered by the same grant.
+
+See the [maintenance notes](MAINTENANCE.md) for section ordering, Zotero imports, and reproducible PDFs.
